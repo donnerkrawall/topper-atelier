@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Topper-Atelier · Kuchen-Topper als STL</title>
+    <meta name="description" content="Kuchen-Topper gestalten: Text setzen, Schrift und Farbe wählen, als fertige STL-Datei speichern." />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%238e2f46'/%3E%3Ctext x='16' y='23' font-family='Georgia, serif' font-size='19' text-anchor='middle' fill='%23fbf7f4'%3ET%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="assets/style.css" />
+    <link rel="preload" href="fonts/Sacramento-Regular.ttf" as="font" type="font/ttf" crossorigin />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.js" } }
+    </script>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="panel">
+        <header class="panel-head">
+          <div class="brand">Topper-Atelier</div>
+          <p class="brand-sub">
+            Namen setzen, Farbe wählen, als druckfertige STL speichern.
+          </p>
+        </header>
+
+        <div class="field">
+          <label class="label" for="text">Text</label>
+          <textarea id="text" rows="2" spellcheck="false">Emilia</textarea>
+          <p class="help">Zeilenumbruch ergibt zwei Zeilen auf einem Topper.</p>
+        </div>
+
+        <div class="field">
+          <label class="label" for="font">Schrift</label>
+          <select id="font"></select>
+          <div class="font-actions">
+            <label class="link-btn">
+              Eigene Schrift laden (.ttf / .otf)
+              <input id="fontFile" type="file" accept=".ttf,.otf,font/ttf,font/otf" hidden />
+            </label>
+            <span class="help" id="fontHint">Standard: Sacramento</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label">Farbe</div>
+          <div class="swatches" id="swatches"></div>
+          <label class="custom-color">
+            <span class="pipette" id="pipette"></span>
+            <span class="custom-color-text">Eigene Farbe</span>
+            <input id="color" type="color" value="#c97f92" aria-label="Eigene Farbe wählen" />
+            <span class="custom-color-value" id="colorValue">#C97F92</span>
+          </label>
+        </div>
+
+        <div class="field">
+          <div class="grid-2">
+            <div>
+              <label class="label" for="width">Breite</label>
+              <div class="unit-input">
+                <input id="width" type="number" min="20" max="300" step="1" value="90" />
+                <span>mm</span>
+              </div>
+            </div>
+            <div>
+              <label class="label" for="thickness">Dicke</label>
+              <div class="unit-input">
+                <input id="thickness" type="number" min="1.5" max="12" step="0.5" value="4" />
+                <span>mm</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="advanced-group">
+          <button
+            type="button"
+            class="advanced-toggle"
+            id="advancedToggle"
+            aria-expanded="false"
+            aria-controls="advanced"
+          >
+            <span class="advanced-toggle-text">Weitere Einstellungen</span>
+            <svg class="advanced-toggle-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 6.5 8 10.5l4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+
+          <div class="advanced" id="advanced">
+            <div class="advanced-inner" id="advancedInner">
+              <div class="field">
+                <label class="label" for="connect">
+                  Buchstaben verbinden
+                  <span class="label-value" id="connectValue">normal</span>
+                </label>
+                <input id="connect" type="range" min="0" max="100" step="1" value="45" />
+                <p class="help">Weiter rechts schiebt die Zeichen enger zusammen, bis sie ineinander laufen.</p>
+              </div>
+
+              <div class="field">
+                <div class="field-head">
+                  <span class="label">Buchstaben einzeln</span>
+                  <button type="button" class="link-btn" id="nudgeReset">alle auf 0</button>
+                </div>
+                <div class="nudge-list" id="nudgeList"></div>
+                <p class="help">
+                  ↔ seitlich, ↕ hoch/runter in mm – so lässt sich ein Buchstabe näher an den nächsten rücken.
+                </p>
+              </div>
+
+              <div class="field">
+                <label class="switch">
+                  <input id="stick" type="checkbox" />
+                  <span class="switch-track"><span class="switch-dot"></span></span>
+                  <span class="switch-text">
+                    Halter-Steg
+                    <span class="help">Für den Stab in der Torte.</span>
+                  </span>
+                </label>
+                <div class="grid-2 stick-options" id="stickOptions" hidden>
+                  <div>
+                    <label class="label" for="stickLength">Länge</label>
+                    <div class="unit-input">
+                      <input id="stickLength" type="number" min="20" max="200" step="5" value="90" />
+                      <span>mm</span>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="label" for="stickWidth">Stegbreite</label>
+                    <div class="unit-input">
+                      <input id="stickWidth" type="number" min="2" max="20" step="1" value="6" />
+                      <span>mm</span>
+                    </div>
+                  </div>
+                  <div class="span-2">
+                    <label class="label" for="stickOffset">
+                      Position
+                      <span class="label-value" id="stickOffsetValue">mittig</span>
+                    </label>
+                    <div class="unit-input">
+                      <input id="stickOffset" type="number" min="-80" max="80" step="1" value="0" />
+                      <span>mm</span>
+                    </div>
+                    <p class="help">
+                      0 = mittig. Der Steg setzt sich an der nächsten Stelle unter dem Namen an.
+                    </p>
+                  </div>
+                  <div class="span-2" id="stickFaceField">
+                    <span class="label">Ständer bündig mit</span>
+                    <div class="choice" role="radiogroup" aria-label="Ständer bündig mit">
+                      <label>
+                        <input type="radio" name="stickFace" value="front" checked />
+                        <span>Vorderseite</span>
+                      </label>
+                      <label>
+                        <input type="radio" name="stickFace" value="back" />
+                        <span>Rückseite</span>
+                      </label>
+                    </div>
+                    <p class="help">
+                      Der Ständer schließt mit dieser Seite glatt ab und liegt so auf dem Druckbett.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="field-head">
+                  <span class="label">Dicke Schrift &amp; Stiel</span>
+                </div>
+                <label class="switch">
+                  <input id="stickFull" type="checkbox" />
+                  <span class="switch-track"><span class="switch-dot"></span></span>
+                  <span class="switch-text">
+                    Schrift und Stiel zusammen
+                    <span class="help">An: eine Dicke für beide. Aus: der Stiel bekommt seine eigene Dicke.</span>
+                  </span>
+                </label>
+                <div class="grid-2 thick-options">
+                  <div>
+                    <label class="label" for="letterThickness"><span id="letterThicknessLabel">Schrift</span></label>
+                    <div class="unit-input">
+                      <input id="letterThickness" type="number" min="1.5" max="12" step="0.5" value="4" />
+                      <span>mm</span>
+                    </div>
+                  </div>
+                  <div id="stemThicknessField">
+                    <label class="label" for="stemThickness">Stiel</label>
+                    <div class="unit-input">
+                      <input id="stemThickness" type="number" min="0.8" max="12" step="0.1" value="2.9" />
+                      <span>mm</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="download" class="primary" type="button">STL herunterladen</button>
+          <p class="status" id="status">Wird berechnet …</p>
+        </div>
+      </aside>
+
+      <main class="stage">
+        <canvas id="view"></canvas>
+        <div class="stage-empty" id="stageEmpty" hidden>Text eingeben, um den Topper zu sehen.</div>
+        <div class="spec" id="spec">
+          <div class="spec-row"><span>Breite</span><strong id="specWidth">–</strong></div>
+          <div class="spec-row"><span>Höhe</span><strong id="specHeight">–</strong></div>
+          <div class="spec-row"><span>Dicke</span><strong id="specDepth">–</strong></div>
+          <div class="spec-row"><span>Dreiecke</span><strong id="specTris">–</strong></div>
+        </div>
+        <p class="hint">Ziehen zum Drehen, Scrollen zum Zoomen</p>
+      </main>
+    </div>
+
+    <script type="module" src="assets/app.js"></script>
+  </body>
+</html>
