@@ -1,0 +1,37 @@
+# Lizenzen
+
+Die Seite nutzt nur freie Schriften und freie Bibliotheken. Alle Lizenztexte
+liegen im Projekt und werden mit der Seite ausgeliefert.
+
+## Schriften (SIL Open Font License 1.1)
+
+Alle zwölf Schriften stehen unter der SIL Open Font License 1.1. Diese erlaubt
+die Nutzung, auch gewerblich, und das Einbetten in Druckdateien. Die Schriften
+dürfen weitergegeben werden, solange Copyright-Hinweis und Lizenz mitkommen.
+Die Schriften wurden nicht verändert oder umbenannt.
+
+| Datei | Schrift | Lizenztext |
+| --- | --- | --- |
+| `AlexBrush-Regular.ttf` | Alex Brush | `fonts/licenses/alexbrush-OFL.txt` |
+| `Allura-Regular.ttf` | Allura | `fonts/licenses/allura-OFL.txt` |
+| `Cookie-Regular.ttf` | Cookie | `fonts/licenses/cookie-OFL.txt` |
+| `GreatVibes-Regular.ttf` | Great Vibes | `fonts/licenses/greatvibes-OFL.txt` |
+| `Italianno-Regular.ttf` | Italianno | `fonts/licenses/italianno-OFL.txt` |
+| `LobsterTwo-Regular.ttf` | Lobster Two | `fonts/licenses/lobstertwo-OFL.txt` |
+| `MarckScript-Regular.ttf` | Marck Script | `fonts/licenses/marckscript-OFL.txt` |
+| `Pacifico-Regular.ttf` | Pacifico | `fonts/licenses/pacifico-OFL.txt` |
+| `Parisienne-Regular.ttf` | Parisienne | `fonts/licenses/parisienne-OFL.txt` |
+| `PinyonScript-Regular.ttf` | Pinyon Script | `fonts/licenses/pinyonscript-OFL.txt` |
+| `Playball-Regular.ttf` | Playball | `fonts/licenses/playball-OFL.txt` |
+| `Sacramento-Regular.ttf` | Sacramento | `fonts/licenses/sacramento-OFL.txt` |
+
+## Bibliotheken
+
+| Bibliothek | Lizenz | Lizenztext |
+| --- | --- | --- |
+| three.js (auch OrbitControls) | MIT | `vendor/licenses/three-LICENSE.txt` |
+| opentype.js | MIT | `vendor/licenses/opentype-LICENSE.txt` |
+| earcut | ISC | `vendor/licenses/earcut-LICENSE.txt` |
+
+MIT und ISC erlauben die Nutzung, auch gewerblich. Die Copyright-Hinweise
+müssen erhalten bleiben.

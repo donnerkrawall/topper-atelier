@@ -135,3 +135,529 @@ async function addCustomFont(file) {
     els.status.textContent = 'Diese Datei konnte nicht als Schrift gelesen werden. Bitte TTF oder OTF verwenden.';
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* 3D-Ansicht                                                          */
+/* ------------------------------------------------------------------ */
+
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 1, 6000);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.09;
+controls.rotateSpeed = 0.85;
+controls.zoomSpeed = 0.8;
+controls.enablePan = false;
+
+scene.add(new THREE.HemisphereLight(0xfff6f2, 0xc4a9a6, 1.15));
+
+const keyLight = new THREE.DirectionalLight(0xfff2ea, 2.1);
+keyLight.position.set(-160, 230, 270);
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight(0xffe0e8, 0.95);
+fillLight.position.set(260, -90, 150);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xffffff, 1.5);
+rimLight.position.set(70, -70, -240);
+scene.add(rimLight);
+
+const material = new THREE.MeshPhysicalMaterial({
+  color: state.color,
+  roughness: state.rough,
+  metalness: state.metal,
+  clearcoat: 0.4,
+  clearcoatRoughness: 0.4,
+  side: THREE.FrontSide,
+});
+
+let mesh = null;
+
+function applyMaterial() {
+  material.color.set(state.color);
+  material.metalness = state.metal;
+  material.roughness = state.rough;
+  material.needsUpdate = true;
+}
+
+function updateMesh(model) {
+  if (mesh) {
+    scene.remove(mesh);
+    mesh.geometry.dispose();
+    mesh = null;
+  }
+  if (!model.triangles.length) return;
+
+  const count = model.triangles.length * 3;
+  const positions = new Float32Array(count * 3);
+  let i = 0;
+  for (const tri of model.triangles) {
+    for (const p of tri) {
+      positions[i++] = p[0];
+      positions[i++] = p[1];
+      positions[i++] = p[2];
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+
+  mesh = new THREE.Mesh(geometry, material);
+  scene.add(mesh);
+}
+
+let fitHeight = 0;
+
+function frameModel(size) {
+  const target = new THREE.Vector3(0, 0, size.depth * 0.5);
+  const fov = (camera.fov * Math.PI) / 180;
+  const aspect = Math.max(camera.aspect, 0.4);
+  const hFov = 2 * Math.atan(Math.tan(fov / 2) * aspect);
+  const distV = size.height / 2 / Math.tan(fov / 2);
+  const distH = size.width / 2 / Math.tan(hFov / 2);
+  const radius = Math.max(distV, distH, 30) * 1.28 + size.depth;
+
+  let dir = camera.position.clone().sub(controls.target);
+  if (!Number.isFinite(dir.length()) || dir.length() < 1e-3) dir = new THREE.Vector3(0.45, 0.38, 1);
+  dir.normalize();
+
+  controls.target.copy(target);
+  camera.position.copy(target).add(dir.multiplyScalar(radius));
+  controls.minDistance = Math.max(15, radius * 0.3);
+  controls.maxDistance = radius * 5;
+  controls.update();
+}
+
+function resize() {
+  const rect = els.stage.getBoundingClientRect();
+  const width = Math.max(1, rect.width);
+  const height = Math.max(1, rect.height);
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+}
+
+new ResizeObserver(resize).observe(els.stage);
+resize();
+controls.target.set(0, 0, 2);
+camera.position.set(42, 36, 120);
+controls.update();
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+/* ------------------------------------------------------------------ */
+/* UI aufbauen                                                         */
+/* ------------------------------------------------------------------ */
+
+function buildSwatches() {
+  els.swatches.innerHTML = '';
+  for (const preset of PRESETS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'swatch';
+    btn.title = preset.name;
+    btn.setAttribute('aria-label', preset.name);
+    btn.style.background = preset.metal
+      ? `linear-gradient(135deg, #f0e3b0 0%, ${preset.hex} 45%, #8f7118 100%)`
+      : preset.hex;
+    btn.addEventListener('click', () => {
+      state.color = preset.hex;
+      state.metal = preset.metal || 0.04;
+      state.rough = preset.rough || 0.45;
+      syncColorUI();
+      applyMaterial();
+    });
+    els.swatches.append(btn);
+  }
+  syncColorUI();
+}
+
+function syncColorUI() {
+  for (const [i, btn] of [...els.swatches.children].entries()) {
+    btn.setAttribute('aria-pressed', String(PRESETS[i].hex.toLowerCase() === state.color.toLowerCase()));
+  }
+  els.color.value = state.color;
+  els.colorValue.textContent = state.color.toUpperCase();
+  els.pipette.style.background = state.color;
+}
+
+const CONNECT_WORDS = [
+  [15, 'locker'],
+  [55, 'verbunden'],
+  [80, 'eng'],
+  [101, 'stark überlappend'],
+];
+
+function connectLabel(v) {
+  return CONNECT_WORDS.find(([max]) => v < max)[1];
+}
+
+/* Zeichenliste wie im Layout: getrimmte Zeilen, Zeichen für Zeichen. */
+function layoutChars(text) {
+  const chars = [];
+  for (const line of String(text).split(/\r?\n/).map((l) => l.trim())) {
+    if (!line) continue;
+    for (const ch of Array.from(line)) chars.push({ char: ch, blank: ch.trim() === '' });
+  }
+  return chars;
+}
+
+function renderNudges(chars) {
+  els.nudgeList.innerHTML = '';
+  chars.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = c.blank ? 'nudge-row is-blank' : 'nudge-row';
+
+    const name = document.createElement('span');
+    name.className = 'nudge-char';
+    name.textContent = c.blank ? '␣' : c.char;
+    row.append(name);
+
+    for (const axis of ['dx', 'dy']) {
+      const cell = document.createElement('label');
+      cell.className = 'nudge-cell';
+      const sign = document.createElement('span');
+      sign.textContent = axis === 'dx' ? '↔' : '↕';
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.step = '0.5';
+      input.min = '-40';
+      input.max = '40';
+      input.value = String(state.nudges[i]?.[axis] || 0);
+      input.disabled = c.blank;
+      input.setAttribute(
+        'aria-label',
+        `${c.blank ? 'Leerzeichen' : c.char} ${axis === 'dx' ? 'seitlich' : 'hoch/runter'} in mm`
+      );
+      input.dataset.i = String(i);
+      input.dataset.axis = axis;
+      input.addEventListener('input', onNudgeInput);
+      cell.append(sign, input);
+      row.append(cell);
+    }
+    els.nudgeList.append(row);
+  });
+}
+
+function refreshNudges() {
+  const chars = layoutChars(state.text);
+  state.nudges = chars.map((_, i) => state.nudges[i] || { dx: 0, dy: 0 });
+  renderNudges(chars);
+}
+
+function onNudgeInput(event) {
+  const i = Number(event.target.dataset.i);
+  const axis = event.target.dataset.axis;
+  const v = Number(event.target.value);
+  if (!state.nudges[i]) state.nudges[i] = { dx: 0, dy: 0 };
+  state.nudges[i][axis] = Number.isFinite(v) ? Math.max(-40, Math.min(40, v)) : 0;
+  debouncedRebuild();
+}
+
+/** Standard-Stegdicke: etwas dünner als die Schrift (wie bisher). */
+function autoStemThickness() {
+  const v = Math.min(state.thickness, Math.max(1.1, state.thickness * 0.72));
+  return Math.round(v * 10) / 10;
+}
+
+function stemThicknessValue() {
+  return state.stemThickness == null ? autoStemThickness() : state.stemThickness;
+}
+
+/** Dicke-Felder unten: Schrift immer, Stiel nur bei getrennter Einstellung. */
+function syncThicknessUI() {
+  els.letterThickness.value = String(state.thickness);
+  els.stemThickness.value = String(stemThicknessValue());
+  els.stickFull.checked = state.stickFull;
+  els.stemThicknessField.hidden = !state.stick || state.stickFull;
+  els.letterThicknessLabel.textContent = state.stickFull ? 'Schrift & Stiel' : 'Schrift';
+}
+
+function syncSizeUI() {
+  els.width.value = String(state.width);
+  syncThicknessUI();
+  els.connect.value = String(state.connect);
+  els.connectValue.textContent = connectLabel(state.connect);
+  els.stick.checked = state.stick;
+  els.stickOptions.hidden = !state.stick;
+  els.stickLength.value = String(state.stickLength);
+  els.stickWidth.value = String(state.stickWidth);
+  els.stickOffset.value = String(state.stickOffset);
+  syncStickOffsetLabel();
+  // In voller Plattendicke ist der Steg beidseitig bündig – die Seitenwahl fällt weg.
+  els.stickFaceField.hidden = state.stickFull;
+  for (const input of els.stickFaceInputs) input.checked = input.value === state.stickFace;
+}
+
+function syncStickOffsetLabel() {
+  const v = state.stickOffset;
+  const side = v === 0 ? 'mittig' : `${v > 0 ? 'rechts' : 'links'} ${nf.format(Math.abs(v))} mm`;
+  els.stickOffsetValue.textContent = side;
+}
+
+/** Extras sind zugeklappt, bis man „Weitere Einstellungen“ antippt. */
+function syncAdvancedUI() {
+  const open = state.advancedOpen;
+  els.advanced.classList.toggle('is-open', open);
+  els.advancedToggle.setAttribute('aria-expanded', String(open));
+  els.advancedInner.inert = !open;
+  els.advancedToggle.querySelector('.advanced-toggle-text').textContent = open
+    ? 'Weniger anzeigen'
+    : 'Weitere Einstellungen';
+}
+
+/* ------------------------------------------------------------------ */
+/* Modell bauen                                                        */
+/* ------------------------------------------------------------------ */
+
+let current = null;
+let rebuildToken = 0;
+
+async function rebuild() {
+  const token = ++rebuildToken;
+  els.status.className = 'status';
+  els.status.textContent = 'Geometrie wird berechnet …';
+
+  let font;
+  try {
+    font = await getFont(state.fontId);
+  } catch (err) {
+    els.status.className = 'status error';
+    els.status.textContent = 'Schrift konnte nicht geladen werden.';
+    return;
+  }
+  if (token !== rebuildToken) return;
+
+  const model = buildTopper({
+    font,
+    text: state.text,
+    widthMM: state.width,
+    thicknessMM: state.thickness,
+    tracking: 0,
+    connect: (state.connect / 100) * 0.13,
+    nudges: state.nudges,
+    stick: {
+      enabled: state.stick,
+      lengthMM: state.stickLength,
+      widthMM: state.stickWidth,
+      offsetMM: state.stickOffset,
+      face: state.stickFace,
+      fullThickness: state.stickFull,
+      thicknessMM: state.stickFull ? undefined : stemThicknessValue(),
+    },
+  });
+  if (token !== rebuildToken) return;
+
+  current = model;
+  updateMesh(model);
+
+  const empty = !model.triangles.length;
+  els.stageEmpty.hidden = !empty;
+  els.download.disabled = empty;
+
+  if (empty) {
+    els.status.textContent = 'Text eingeben, dann kann die STL gespeichert werden.';
+    els.specWidth.textContent = '–';
+    els.specHeight.textContent = '–';
+    els.specDepth.textContent = '–';
+    els.specTris.textContent = '–';
+    return;
+  }
+
+  els.specWidth.textContent = `${nf.format(model.size.width)} mm`;
+  els.specHeight.textContent = `${nf.format(model.size.height)} mm`;
+  els.specDepth.textContent = `${nf.format(model.size.depth)} mm`;
+  els.specTris.textContent = nf0.format(model.triangles.length);
+
+  const kb = (84 + model.triangles.length * 50) / 1024;
+  els.status.textContent = `Bereit: STL mit ${nf0.format(model.triangles.length)} Dreiecken, ${nf.format(kb)} kB.`;
+
+  if (Math.abs(model.size.height - fitHeight) > Math.max(4, fitHeight * 0.12)) {
+    fitHeight = model.size.height;
+    frameModel(model.size);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Ereignisse                                                          */
+/* ------------------------------------------------------------------ */
+
+let textTimer = null;
+els.text.addEventListener('input', () => {
+  state.text = els.text.value;
+  refreshNudges();
+  clearTimeout(textTimer);
+  textTimer = setTimeout(rebuild, 140);
+});
+
+els.font.addEventListener('change', () => {
+  state.fontId = els.font.value;
+  els.fontHint.textContent = FONTS.find((f) => f.id === state.fontId)?.note || 'Eigene Schrift';
+  rebuild();
+});
+
+els.fontFile.addEventListener('change', () => {
+  const file = els.fontFile.files?.[0];
+  if (file) addCustomFont(file);
+  els.fontFile.value = '';
+});
+
+els.color.addEventListener('input', () => {
+  state.color = els.color.value;
+  state.metal = 0.04;
+  state.rough = 0.45;
+  syncColorUI();
+  applyMaterial();
+});
+
+els.width.addEventListener('input', () => {
+  const v = Number(els.width.value);
+  if (!Number.isFinite(v) || v < 10) return;
+  state.width = Math.min(400, v);
+  debouncedRebuild();
+});
+
+function setLetterThickness(raw, source) {
+  const v = Number(raw);
+  if (!Number.isFinite(v) || v <= 0) return;
+  state.thickness = Math.max(0.6, Math.min(20, v));
+  if (source !== els.thickness) els.thickness.value = String(state.thickness);
+  if (source !== els.letterThickness) els.letterThickness.value = String(state.thickness);
+  if (state.stemThickness == null) els.stemThickness.value = String(autoStemThickness());
+  debouncedRebuild();
+}
+
+els.thickness.addEventListener('input', () => setLetterThickness(els.thickness.value, els.thickness));
+els.letterThickness.addEventListener('input', () =>
+  setLetterThickness(els.letterThickness.value, els.letterThickness)
+);
+
+els.stemThickness.addEventListener('input', () => {
+  const v = Number(els.stemThickness.value);
+  if (!Number.isFinite(v) || v <= 0) return;
+  state.stemThickness = Math.max(0.6, Math.min(40, v));
+  debouncedRebuild();
+});
+
+els.connect.addEventListener('input', () => {
+  state.connect = Number(els.connect.value);
+  els.connectValue.textContent = connectLabel(state.connect);
+  debouncedRebuild();
+});
+
+els.advancedToggle.addEventListener('click', () => {
+  state.advancedOpen = !state.advancedOpen;
+  syncAdvancedUI();
+});
+
+els.nudgeReset.addEventListener('click', () => {
+  state.nudges = state.nudges.map(() => ({ dx: 0, dy: 0 }));
+  renderNudges(layoutChars(state.text));
+  rebuild();
+});
+
+els.stick.addEventListener('change', () => {
+  state.stick = els.stick.checked;
+  els.stickOptions.hidden = !state.stick;
+  syncThicknessUI();
+  rebuild();
+});
+
+els.stickLength.addEventListener('input', () => {
+  const v = Number(els.stickLength.value);
+  if (!Number.isFinite(v) || v <= 0) return;
+  state.stickLength = v;
+  debouncedRebuild();
+});
+
+els.stickWidth.addEventListener('input', () => {
+  const v = Number(els.stickWidth.value);
+  if (!Number.isFinite(v) || v <= 0) return;
+  state.stickWidth = v;
+  debouncedRebuild();
+});
+
+els.stickFull.addEventListener('change', () => {
+  state.stickFull = els.stickFull.checked;
+  syncThicknessUI();
+  els.stickFaceField.hidden = state.stickFull;
+  rebuild();
+});
+
+for (const input of els.stickFaceInputs) {
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    state.stickFace = input.value;
+    debouncedRebuild();
+  });
+}
+
+els.stickOffset.addEventListener('input', () => {
+  const v = Number(els.stickOffset.value);
+  state.stickOffset = Number.isFinite(v) ? Math.max(-80, Math.min(80, v)) : 0;
+  syncStickOffsetLabel();
+  debouncedRebuild();
+});
+
+let paramTimer = null;
+function debouncedRebuild() {
+  clearTimeout(paramTimer);
+  paramTimer = setTimeout(rebuild, 90);
+}
+
+function slugify(value) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
+els.download.addEventListener('click', () => {
+  if (!current || !current.triangles.length) return;
+  const stl = trianglesToSTL(current.triangles);
+  const blob = new Blob([stl], { type: 'model/stl' });
+  const url = URL.createObjectURL(blob);
+  const firstLine = state.text.split(/\r?\n/).find((l) => l.trim()) || 'topper';
+  const fontMeta = fontOptions().find((f) => f.id === state.fontId);
+  const name = `topper-${slugify(firstLine) || 'design'}-${slugify(fontMeta?.name || 'schrift')}.stl`;
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  els.status.textContent = `${name} gespeichert – ${nf.format(blob.size / 1024)} kB.`;
+});
+
+/* ------------------------------------------------------------------ */
+/* Start                                                               */
+/* ------------------------------------------------------------------ */
+
+buildSwatches();
+populateFontSelect();
+syncSizeUI();
+syncAdvancedUI();
+refreshNudges();
+applyMaterial();
+frameModel({ width: 90, height: 40, depth: 4 });
+rebuild();

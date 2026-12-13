@@ -1,0 +1,22 @@
+{
+  "name": "cake-topper-designer",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "assets": "node tools/fetch-assets.mjs",
+    "build": "node tools/build-site.mjs",
+    "check": "node tools/check-fonts.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "earcut": "^3.2.4",
+    "opentype.js": "^2.0.0",
+    "sharp": "^0.35.6",
+    "three": "^0.187.0"
+  },
+  "private": true
+}

@@ -1,6 +1,6 @@
 /**
  * Winziger statischer Server für die Topper-Seite (keine Abhängigkeiten).
- *   node tools/serve.mjs [port] [ordner]
+ *   node tools/serve.mjs [port]
  */
 import http from 'node:http';
 import fs from 'node:fs';
