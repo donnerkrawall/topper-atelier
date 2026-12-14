@@ -591,8 +591,9 @@ function findStemAnchor(rings, box, stemW, targetX = 0) {
  * Umriss des Stegs: unten rund oder spitz, oben spitz in den Buchstaben laufend.
  * Die Länge zählt ab der Unterkante der Schrift, damit die Gesamthöhe planbar ist.
  * `tip` = 'round' (Standard, rundes Ende) oder 'point' (spitze Spitze unten).
+ * `tipTaper` = Höhe in mm, über der die Spitze zu laufen beginnt (0 = automatisch).
  */
-function stemOutline(anchor, stemW, stemLen, box, tip = 'round') {
+function stemOutline(anchor, stemW, stemLen, box, tip = 'round', tipTaper = 0) {
   const x = anchor.x;
   const pointed = tip === 'point';
   const r = stemW / 2;
@@ -610,8 +611,10 @@ function stemOutline(anchor, stemW, stemLen, box, tip = 'round') {
   ];
 
   if (pointed) {
-    // Kegel: die untersten Millimeter laufen von der Stegbreite auf einen Punkt.
-    const cone = Math.min(Math.max(stemW * 0.9, 2.5), Math.max(1.5, (shoulderY - tipY) * 0.85));
+    // Kegel: „Spitze ab“ sagt, über wie vielen Millimetern der Steg auf einen
+    // Punkt zuläuft. Ohne eigenen Wert gilt die Stegbreite (wie bisher).
+    const wanted = Number(tipTaper) > 0 ? Number(tipTaper) : Math.max(stemW * 0.9, 2.5);
+    const cone = Math.min(wanted, Math.max(1.5, (shoulderY - tipY) * 0.85));
     pts.push([x + stemW / 2, tipY + cone], [x, tipY], [x - stemW / 2, tipY + cone]);
   } else {
     const steps = 12;
@@ -636,7 +639,7 @@ function stemOutline(anchor, stemW, stemLen, box, tip = 'round') {
  * @param {number} o.thicknessMM   Dicke/Extrusion in mm
  * @param {number} o.tracking      Laufweite in em
  * @param {number} o.connect       erzwungene Überlappung (Anteil der Schriftgröße)
- * @param {object} o.stick         { enabled, lengthMM, widthMM, offsetMM, marks, face, tip, fullThickness, thicknessMM }
+ * @param {object} o.stick         { enabled, lengthMM, widthMM, offsetMM, marks, face, tip, tipTaper, fullThickness, thicknessMM }
  *                                 marks = Zeichen-Indizes, die je einen Stiel bekommen (leer = ein Stiel)
  * @param {Array}  o.nudges        je Zeichen { dx, dy } in mm (Feinjustage)
  */
@@ -718,6 +721,7 @@ export function buildTopper(o) {
     const rings = shapes.flatMap((s) => [s.outer, ...s.holes]);
     const centerX = (meshBox.xMin + meshBox.xMax) / 2;
     const tipShape = o.stick.tip === 'point' ? 'point' : 'round';
+    const tipTaper = Math.max(0, Math.min(60, Number(o.stick.tipTaper) || 0));
     // Ohne Haken: ein Stiel an der eingestellten Position. Mit Haken: je
     // gewähltem Buchstaben ein Stiel, der sich unter diesem Buchstaben ansetzt.
     const targets = [];
@@ -733,7 +737,7 @@ export function buildTopper(o) {
     const stemShapes = [];
     for (const target of targets) {
       const anchor = findStemAnchor(target.rings, meshBox, stemW, target.offset);
-      const ring = stemOutline(anchor, stemW, stemLen, meshBox, tipShape);
+      const ring = stemOutline(anchor, stemW, stemLen, meshBox, tipShape, tipTaper);
       stemShapes.push(...shapesFromContours([ring]));
     }
     if (stemShapes.length) {

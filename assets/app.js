@@ -36,6 +36,7 @@ const state = {
   stickOffset: 0,
   stickFace: 'front',
   stickTip: 'round',
+  stickTaper: 5,
   stickFull: false,
   stemThickness: null,
   advancedOpen: false,
@@ -65,6 +66,8 @@ const els = {
   stickFaceInputs: Array.from(document.querySelectorAll('input[name="stickFace"]')),
   stickFull: document.getElementById('stickFull'),
   stickTipInputs: Array.from(document.querySelectorAll('input[name="stickTip"]')),
+  stickTaper: document.getElementById('stickTaper'),
+  stickTaperField: document.getElementById('stickTaperField'),
   stickFaceField: document.getElementById('stickFaceField'),
   advanced: document.getElementById('advanced'),
   advancedInner: document.getElementById('advancedInner'),
@@ -425,6 +428,9 @@ function syncSizeUI() {
   els.stickFaceField.hidden = state.stickFull;
   for (const input of els.stickFaceInputs) input.checked = input.value === state.stickFace;
   for (const input of els.stickTipInputs) input.checked = input.value === state.stickTip;
+  els.stickTaper.value = String(state.stickTaper);
+  // „Spitze ab“ ergibt nur bei spitzem Ende einen Sinn.
+  els.stickTaperField.hidden = !state.stick || state.stickTip !== 'point';
 }
 
 function syncStickOffsetLabel() {
@@ -482,6 +488,7 @@ async function rebuild() {
       marks: state.stems.map((on, i) => (on ? i : -1)).filter((i) => i >= 0),
       face: state.stickFace,
       tip: state.stickTip,
+      tipTaper: state.stickTaper,
       fullThickness: state.stickFull,
       thicknessMM: state.stickFull ? undefined : stemThicknessValue(),
     },
@@ -636,9 +643,17 @@ for (const input of els.stickTipInputs) {
   input.addEventListener('change', () => {
     if (!input.checked) return;
     state.stickTip = input.value;
+    els.stickTaperField.hidden = !state.stick || state.stickTip !== 'point';
     debouncedRebuild();
   });
 }
+
+els.stickTaper.addEventListener('input', () => {
+  const v = Number(els.stickTaper.value);
+  if (!Number.isFinite(v) || v <= 0) return;
+  state.stickTaper = Math.max(1, Math.min(60, v));
+  debouncedRebuild();
+});
 
 els.stickOffset.addEventListener('input', () => {
   const v = Number(els.stickOffset.value);
