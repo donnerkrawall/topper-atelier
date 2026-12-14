@@ -634,7 +634,8 @@ function stemOutline(anchor, stemW, stemLen, box, tip = 'round') {
  * @param {number} o.thicknessMM   Dicke/Extrusion in mm
  * @param {number} o.tracking      Laufweite in em
  * @param {number} o.connect       erzwungene Überlappung (Anteil der Schriftgröße)
- * @param {object} o.stick         { enabled, lengthMM, widthMM, offsetMM, face, tip, fullThickness, thicknessMM }
+ * @param {object} o.stick         { enabled, lengthMM, widthMM, offsetMM, marks, face, tip, fullThickness, thicknessMM }
+ *                                 marks = Zeichen-Indizes, die je einen Stiel bekommen (leer = ein Stiel)
  * @param {Array}  o.nudges        je Zeichen { dx, dy } in mm (Feinjustage)
  */
 export function buildTopper(o) {
@@ -713,9 +714,26 @@ export function buildTopper(o) {
     const stemW = Math.max(1.5, Math.min(20, Number(o.stick.widthMM) || 6));
     const stemLen = Math.max(5, Math.min(300, Number(o.stick.lengthMM) || 90));
     const rings = shapes.flatMap((s) => [s.outer, ...s.holes]);
-    const anchor = findStemAnchor(rings, meshBox, stemW, Number(o.stick.offsetMM) || 0);
-    const ring = stemOutline(anchor, stemW, stemLen, meshBox, o.stick.tip === 'point' ? 'point' : 'round');
-    const stemShapes = shapesFromContours([ring]);
+    const centerX = (meshBox.xMin + meshBox.xMax) / 2;
+    const tipShape = o.stick.tip === 'point' ? 'point' : 'round';
+    // Ohne Haken: ein Stiel an der eingestellten Position. Mit Haken: je
+    // gewähltem Buchstaben ein Stiel, der sich unter diesem Buchstaben ansetzt.
+    const targets = [];
+    const marks = Array.isArray(o.stick.marks) ? [...new Set(o.stick.marks)] : [];
+    for (const idx of marks) {
+      const charRings = itemRings[idx];
+      if (!charRings || !charRings.length) continue;
+      const charBox = bboxOf(charRings);
+      targets.push({ rings: charRings, offset: (charBox.xMin + charBox.xMax) / 2 - centerX });
+    }
+    if (!targets.length) targets.push({ rings, offset: Number(o.stick.offsetMM) || 0 });
+
+    const stemShapes = [];
+    for (const target of targets) {
+      const anchor = findStemAnchor(target.rings, meshBox, stemW, target.offset);
+      const ring = stemOutline(anchor, stemW, stemLen, meshBox, tipShape);
+      stemShapes.push(...shapesFromContours([ring]));
+    }
     if (stemShapes.length) {
       // Dicke des Stegs: eigener Wert (thicknessMM), sonst volle Plattendicke
       // (fullThickness), sonst etwas dünner als die Platte. Der Steg liegt mit

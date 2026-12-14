@@ -29,6 +29,7 @@ const state = {
   thickness: 4,
   connect: 40,
   nudges: [],
+  stems: [],
   stick: false,
   stickLength: 90,
   stickWidth: 6,
@@ -350,6 +351,20 @@ function renderNudges(chars) {
       cell.append(sign, input);
       row.append(cell);
     }
+    // Dritte Spalte: Haken setzt einen Stiel unter diesen Buchstaben.
+    const stemCell = document.createElement('label');
+    stemCell.className = 'nudge-stem';
+    const stemBox = document.createElement('input');
+    stemBox.type = 'checkbox';
+    stemBox.checked = Boolean(state.stems[i]);
+    stemBox.disabled = c.blank;
+    stemBox.dataset.i = String(i);
+    stemBox.title = 'Stiel unter diesem Buchstaben';
+    stemBox.setAttribute('aria-label', `Stiel unter ${c.blank ? 'Leerzeichen' : c.char}`);
+    stemBox.addEventListener('change', onStemToggle);
+    stemCell.append(stemBox);
+    row.append(stemCell);
+
     els.nudgeList.append(row);
   });
 }
@@ -357,7 +372,14 @@ function renderNudges(chars) {
 function refreshNudges() {
   const chars = layoutChars(state.text);
   state.nudges = chars.map((_, i) => state.nudges[i] || { dx: 0, dy: 0 });
+  state.stems = chars.map((_, i) => Boolean(state.stems[i]));
   renderNudges(chars);
+}
+
+function onStemToggle(event) {
+  const i = Number(event.target.dataset.i);
+  state.stems[i] = event.target.checked;
+  debouncedRebuild();
 }
 
 function onNudgeInput(event) {
@@ -457,6 +479,7 @@ async function rebuild() {
       lengthMM: state.stickLength,
       widthMM: state.stickWidth,
       offsetMM: state.stickOffset,
+      marks: state.stems.map((on, i) => (on ? i : -1)).filter((i) => i >= 0),
       face: state.stickFace,
       tip: state.stickTip,
       fullThickness: state.stickFull,

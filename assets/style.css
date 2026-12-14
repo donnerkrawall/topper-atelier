@@ -289,9 +289,43 @@ button.link-btn {
 
 .nudge-row {
   display: grid;
-  grid-template-columns: 30px 1fr 1fr;
+  grid-template-columns: 30px 1fr 1fr 34px;
   align-items: center;
   gap: 8px;
+}
+
+.nudge-head {
+  display: grid;
+  grid-template-columns: 30px 1fr 1fr 34px;
+  gap: 8px;
+  padding: 0 2px 2px;
+  font-size: 11px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.nudge-head span:last-child {
+  text-align: center;
+}
+
+.nudge-stem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.nudge-stem input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.nudge-stem input:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
 }
 
 .nudge-char {
