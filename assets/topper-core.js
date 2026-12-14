@@ -642,7 +642,7 @@ function heartRing(cx, cy, width, tailX, tailY) {
  * Ersetzt den i-Punkt durch ein Herz, dessen Hals im Buchstaben steckt.
  * Ringe in mm, bereits zentriert und verschoben.
  */
-function heartsForDots(rings) {
+function heartsForDots(rings, obstacles = []) {
   if (rings.length < 2) return rings;
   const areas = rings.map((r) => Math.abs(signedArea(r)));
   let bodyIdx = 0;
@@ -664,10 +664,35 @@ function heartsForDots(rings) {
   const cx = (dotBox.xMin + dotBox.xMax) / 2;
   const cyDot = (dotBox.yMin + dotBox.yMax) / 2;
   const dotW = Math.max(dotBox.width, 0.05);
-  const heartW = Math.max(2.8, dotW * 1.7);
-  const heartH = heartW * 0.74;
   // Etwas tiefer als der alte Punkt: der Hals wird kurz, das Herz bleibt frei.
   const cy = cyDot - Math.min(Math.max(cyDot - bodyBox.yMax, 0) * 0.4, 2.5);
+
+  // Platz neben dem Herzen prüfen: Nachbarbuchstaben dürfen nicht berührt
+  // werden. Reicht der Platz nicht, wird das Herz schmaler.
+  let heartW = Math.max(2.8, dotW * 1.7);
+  let heartH = heartW * 0.74;
+  const band = { yMin: cy - heartH * 0.6, yMax: cy + heartH * 0.6 };
+  let left = -Infinity;
+  let right = Infinity;
+  for (const ring of obstacles) {
+    let xMin = Infinity;
+    let xMax = -Infinity;
+    for (const [x, y] of ring) {
+      if (y < band.yMin || y > band.yMax) continue;
+      if (x < xMin) xMin = x;
+      if (x > xMax) xMax = x;
+    }
+    if (xMax < xMin) continue;
+    if (xMax <= cx) left = Math.max(left, xMax);
+    else if (xMin >= cx) right = Math.min(right, xMin);
+    else {
+      left = Math.max(left, xMax);
+      right = Math.min(right, xMin);
+    }
+  }
+  const room = Math.min(cx - left, right - cx) * 2 - 1;
+  if (Number.isFinite(room)) heartW = Math.min(heartW, Math.max(1.8, room));
+  heartH = heartW * 0.74;
   // Ansatz am Buchstaben: oberste Stelle nahe der Herzmitte (auch bei Kursiv).
   let tailX = cx;
   let bodyTop = -Infinity;
@@ -780,6 +805,7 @@ export function buildTopper(o) {
 
   // Je Zeichen ein Ring-Satz in mm, bereits zentriert und von Hand verschoben.
   const itemRings = [];
+  const itemChars = [];
   const itemLine = [];
   let index = 0;
   for (let li = 0; li < layout.lines.length; li++) {
@@ -787,12 +813,22 @@ export function buildTopper(o) {
       const nudge = nudges[index] || {};
       const dx = Number(nudge.dx) || 0;
       const dy = Number(nudge.dy) || 0;
-      let rings = item.contours.map((ring) => ring.map(([x, y]) => [(x - cx) * scale + dx, (y - cy) * scale + dy]));
-      // Nur i und j haben einen abgesetzten Punkt, der zum Herz werden kann.
-      if (o.heartDots && (item.ch === 'i' || item.ch === 'j')) rings = heartsForDots(rings);
+      const rings = item.contours.map((ring) => ring.map(([x, y]) => [(x - cx) * scale + dx, (y - cy) * scale + dy]));
       itemRings.push(rings);
+      itemChars.push(item.ch);
       itemLine.push(li);
       index += 1;
+    }
+  }
+
+  // Herzen erst nach allen Zeichen setzen: so sind die Nachbarn bekannt.
+  if (o.heartDots) {
+    for (let i = 0; i < itemRings.length; i++) {
+      // Nur i und j haben einen abgesetzten Punkt, der zum Herz werden kann.
+      if (itemChars[i] !== 'i' && itemChars[i] !== 'j') continue;
+      const others = [];
+      for (let j = 0; j < itemRings.length; j++) if (j !== i) others.push(...itemRings[j]);
+      itemRings[i] = heartsForDots(itemRings[i], others);
     }
   }
 

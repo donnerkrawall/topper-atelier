@@ -22,7 +22,7 @@ const PRESETS = [
 const state = {
   text: 'Emilia',
   fontId: 'sacramento',
-  color: PRESETS[1].hex,
+  color: PRESETS[0].hex,
   metal: 0.04,
   rough: 0.45,
   width: 90,
@@ -30,7 +30,7 @@ const state = {
   connect: 40,
   nudges: [],
   stems: [],
-  stick: false,
+  stick: true,
   stickLength: 90,
   stickWidth: 6,
   stickOffset: 0,
