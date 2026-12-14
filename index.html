@@ -122,6 +122,17 @@
                     <span class="help">Der Punkt über i und j wird ein Herz, das am Buchstaben hängt.</span>
                   </span>
                 </label>
+                <div id="heartSizeField" hidden>
+                  <label class="label" for="heartSize">
+                    Herzgröße
+                    <span class="label-value" id="heartSizeValue">100 %</span>
+                  </label>
+                  <input id="heartSize" type="range" min="60" max="200" step="10" value="100" />
+                  <p class="help">
+                    100 % ist die automatische Größe. Mehr = größere Herzen. Ist der Platz zu eng,
+                    wird das Herz trotzdem kleiner, damit es nichts berührt.
+                  </p>
+                </div>
               </div>
 
               <div class="field">

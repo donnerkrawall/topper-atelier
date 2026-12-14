@@ -642,7 +642,7 @@ function heartRing(cx, cy, width, tailX, tailY) {
  * Ersetzt den i-Punkt durch ein Herz, dessen Hals im Buchstaben steckt.
  * Ringe in mm, bereits zentriert und verschoben.
  */
-function heartsForDots(rings, obstacles = []) {
+function heartsForDots(rings, obstacles = [], scale = 1) {
   if (rings.length < 2) return rings;
   const areas = rings.map((r) => Math.abs(signedArea(r)));
   let bodyIdx = 0;
@@ -669,7 +669,7 @@ function heartsForDots(rings, obstacles = []) {
 
   // Platz neben dem Herzen prüfen: Nachbarbuchstaben dürfen nicht berührt
   // werden. Reicht der Platz nicht, wird das Herz schmaler.
-  let heartW = Math.max(2.8, dotW * 1.7);
+  let heartW = Math.max(2.8, dotW * 1.7) * scale;
   let heartH = heartW * 0.74;
   const band = { yMin: cy - heartH * 0.6, yMax: cy + heartH * 0.6 };
   let left = -Infinity;
@@ -691,7 +691,8 @@ function heartsForDots(rings, obstacles = []) {
     }
   }
   const room = Math.min(cx - left, right - cx) * 2 - 1;
-  if (Number.isFinite(room)) heartW = Math.min(heartW, Math.max(1.8, room));
+  if (Number.isFinite(room)) heartW = Math.min(heartW, Math.max(1.2, room));
+  heartW = Math.max(1.2, heartW);
   heartH = heartW * 0.74;
   // Ansatz am Buchstaben: oberste Stelle nahe der Herzmitte (auch bei Kursiv).
   let tailX = cx;
@@ -777,6 +778,7 @@ function stemOutline(anchor, stemW, stemLen, box, tip = 'round', tipTaper = 0) {
  *                                 marks = Zeichen-Indizes, die je einen Stiel bekommen (leer = ein Stiel)
  * @param {Array}  o.nudges        je Zeichen { dx, dy } in mm (Feinjustage)
  * @param {boolean} o.heartDots    i- und j-Punkte als Herz an den Buchstaben hängen
+ * @param {number}  o.heartScale   Herzgröße als Faktor (1 = automatisch)
  */
 export function buildTopper(o) {
   const font = o.font;
@@ -823,12 +825,13 @@ export function buildTopper(o) {
 
   // Herzen erst nach allen Zeichen setzen: so sind die Nachbarn bekannt.
   if (o.heartDots) {
+    const heartScale = Math.max(0.5, Math.min(2, Number(o.heartScale) || 1));
     for (let i = 0; i < itemRings.length; i++) {
       // Nur i und j haben einen abgesetzten Punkt, der zum Herz werden kann.
       if (itemChars[i] !== 'i' && itemChars[i] !== 'j') continue;
       const others = [];
       for (let j = 0; j < itemRings.length; j++) if (j !== i) others.push(...itemRings[j]);
-      itemRings[i] = heartsForDots(itemRings[i], others);
+      itemRings[i] = heartsForDots(itemRings[i], others, heartScale);
     }
   }
 

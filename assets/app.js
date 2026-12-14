@@ -38,6 +38,7 @@ const state = {
   stickTip: 'round',
   stickTaper: 5,
   heartDots: false,
+  heartScale: 100,
   stickFull: false,
   stemThickness: null,
   advancedOpen: false,
@@ -70,6 +71,9 @@ const els = {
   stickTaper: document.getElementById('stickTaper'),
   stickTaperField: document.getElementById('stickTaperField'),
   heartDots: document.getElementById('heartDots'),
+  heartSizeField: document.getElementById('heartSizeField'),
+  heartSize: document.getElementById('heartSize'),
+  heartSizeValue: document.getElementById('heartSizeValue'),
   stickFaceField: document.getElementById('stickFaceField'),
   advanced: document.getElementById('advanced'),
   advancedInner: document.getElementById('advancedInner'),
@@ -422,6 +426,9 @@ function syncSizeUI() {
   els.connectValue.textContent = connectLabel(state.connect);
   els.stick.checked = state.stick;
   els.heartDots.checked = state.heartDots;
+  els.heartSize.value = String(state.heartScale);
+  els.heartSizeValue.textContent = `${state.heartScale} %`;
+  els.heartSizeField.hidden = !state.heartDots;
   els.stickOptions.hidden = !state.stick;
   els.stickLength.value = String(state.stickLength);
   els.stickWidth.value = String(state.stickWidth);
@@ -483,6 +490,7 @@ async function rebuild() {
     tracking: 0,
     connect: (state.connect / 100) * 0.13,
     heartDots: state.heartDots,
+    heartScale: state.heartScale / 100,
     nudges: state.nudges,
     stick: {
       enabled: state.stick,
@@ -616,7 +624,14 @@ els.stick.addEventListener('change', () => {
 
 els.heartDots.addEventListener('change', () => {
   state.heartDots = els.heartDots.checked;
+  els.heartSizeField.hidden = !state.heartDots;
   rebuild();
+});
+
+els.heartSize.addEventListener('input', () => {
+  state.heartScale = Math.max(60, Math.min(200, Number(els.heartSize.value) || 100));
+  els.heartSizeValue.textContent = `${state.heartScale} %`;
+  debouncedRebuild();
 });
 
 els.stickLength.addEventListener('input', () => {
