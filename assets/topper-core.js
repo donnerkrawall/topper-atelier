@@ -25,8 +25,11 @@ export const FONTS = [
   { id: 'italianno', name: 'Italianno', file: 'fonts/Italianno-Regular.ttf', note: 'Feine Kalligrafie' },
   { id: 'pinyonscript', name: 'Pinyon Script', file: 'fonts/PinyonScript-Regular.ttf', note: 'Feine Kalligrafie' },
   { id: 'lobstertwo', name: 'Lobster Two', file: 'fonts/LobsterTwo-Regular.ttf', note: 'Plakativ, Rundungen' },
+  { id: 'lobstertwoitalic', name: 'Lobster Two Italic', file: 'fonts/LobsterTwo-Italic.ttf', note: 'Plakativ, schräg' },
   { id: 'pacifico', name: 'Pacifico', file: 'fonts/Pacifico-Regular.ttf', note: 'Plakativ, Rundungen' },
+  { id: 'pacificoitalic', name: 'Pacifico kursiv', file: 'fonts/Pacifico-Regular.ttf', note: 'Pacifico, schräg gestellt', slant: 0.22 },
   { id: 'kaushanscript', name: 'Kaushan Script', file: 'fonts/KaushanScript-Regular.ttf', note: 'Wie Pacifico, nur dünner' },
+  { id: 'courgette', name: 'Courgette', file: 'fonts/Courgette-Regular.ttf', note: 'Schräg, weich' },
   { id: 'nothingyoucoulddo', name: 'Nothing You Could Do', file: 'fonts/NothingYouCouldDo.ttf', note: 'Feine Handschrift, dünn' },
 ];
 
@@ -427,6 +430,7 @@ export function layoutLine(font, text, opts = {}) {
   const tracking = opts.tracking || 0;
   const connect = opts.connect == null ? 0.055 : opts.connect;
   const tol = opts.tolerance || 0.9;
+  const slant = Number(opts.slant) || 0;
   const scale = fontSize / (font.unitsPerEm || 1000);
 
   // Zeichen einzeln auflösen (kein GSUB/Ligaturen): einige Schriften werfen
@@ -463,6 +467,8 @@ export function layoutLine(font, text, opts = {}) {
       } catch (err) {
         contours = [];
       }
+      // Schräg stellen: obere Punkte wandern nach rechts, die Grundlinie bleibt.
+      if (slant) for (const ring of contours) for (const p of ring) p[0] += p[1] * slant;
     }
     const box = bboxOf(contours);
     items.push({ glyph, ch: Array.from(text)[i], x: pen, contours, box, blank: contours.length === 0, advance: glyph.advanceWidth * scale });
@@ -774,6 +780,7 @@ function stemOutline(anchor, stemW, stemLen, box, tip = 'round', tipTaper = 0) {
  * @param {number} o.thicknessMM   Dicke/Extrusion in mm
  * @param {number} o.tracking      Laufweite in em
  * @param {number} o.connect       erzwungene Überlappung (Anteil der Schriftgröße)
+ * @param {number} o.slant         Schrägstellung (0 = aufrecht, 0.22 = deutlich kursiv)
  * @param {object} o.stick         { enabled, lengthMM, widthMM, offsetMM, marks, face, tip, tipTaper, fullThickness, thicknessMM }
  *                                 marks = Zeichen-Indizes, die je einen Stiel bekommen (leer = ein Stiel)
  * @param {Array}  o.nudges        je Zeichen { dx, dy } in mm (Feinjustage)
@@ -789,6 +796,7 @@ export function buildTopper(o) {
     tracking: Number(o.tracking) || 0,
     connect: o.connect == null ? 0.055 : Number(o.connect),
     tolerance: Number(o.tolerance) || 0.9,
+    slant: Number(o.slant) || 0,
   };
 
   const layout = layoutText(font, o.text || '', opts);

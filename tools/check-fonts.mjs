@@ -49,7 +49,7 @@ let svgBody = '';
 FONTS.forEach((meta, i) => {
   const font = loadFont(meta.file);
   // echte Geometrie als Frontansicht – zeigt auch die Verbindungsstücke
-  const model = buildTopper({ font, text: TEXT, widthMM: 90, thicknessMM: 4, connect: 0.055, tracking: 0 });
+  const model = buildTopper({ font, text: TEXT, widthMM: 90, thicknessMM: 4, connect: 0.055, tracking: 0, slant: meta.slant || 0 });
   // an Breite UND Zeilenhöhe anpassen, sonst schieben kurze Wörter übereinander
   const s = Math.min(scaleW / Math.max(model.size.width, 1), (rowH - 36) / Math.max(model.size.height, 1));
   const top = i * rowH;
@@ -119,7 +119,7 @@ let totalCracks = 0;
 
 for (const meta of FONTS) {
   const font = loadFont(meta.file);
-  const layout = layoutText(font, TEXT, { fontSize: 1000, connect: 0.055, tracking: 0 });
+  const layout = layoutText(font, TEXT, { fontSize: 1000, connect: 0.055, tracking: 0, slant: meta.slant || 0 });
   let shapes = 0;
   let tris = 0;
   let cracks = 0;
@@ -138,7 +138,7 @@ for (const meta of FONTS) {
   }
   totalCracks += cracks;
 
-  const model = buildTopper({ font, text: TEXT, widthMM: 90, thicknessMM: 4, connect: 0.055, tracking: 0 });
+  const model = buildTopper({ font, text: TEXT, widthMM: 90, thicknessMM: 4, connect: 0.055, tracking: 0, slant: meta.slant || 0 });
   const stl = trianglesToSTL(model.triangles);
   const expected = 84 + model.triangles.length * 50;
   const ok = stl.byteLength === expected && model.triangles.length > 0;
@@ -149,6 +149,7 @@ for (const meta of FONTS) {
     thicknessMM: 4,
     connect: 0.055,
     tracking: 0,
+    slant: meta.slant || 0,
     stick: { enabled: true, ...STICK },
   });
   const stickBad = stickProblems(model, stuck);
@@ -168,12 +169,14 @@ for (const meta of FONTS) {
 let idaFailures = 0;
 for (const meta of FONTS) {
   const font = loadFont(meta.file);
-  const plain = buildTopper({ font, text: 'Ida', widthMM: 90, thicknessMM: 4 });
+  const slant = meta.slant || 0;
+  const plain = buildTopper({ font, text: 'Ida', widthMM: 90, thicknessMM: 4, slant });
   const stuck = buildTopper({
     font,
     text: 'Ida',
     widthMM: 90,
     thicknessMM: 4,
+    slant,
     stick: { enabled: true, ...STICK },
   });
   // Steg = die zuletzt angehängten Dreiecke; Oberkante muss unten sitzen
@@ -188,6 +191,7 @@ for (const meta of FONTS) {
     text: 'Ida',
     widthMM: 90,
     thicknessMM: 4,
+    slant,
     stick: { enabled: true, ...STICK, offsetMM: 25 },
   });
   const shiftedOk =
@@ -201,6 +205,7 @@ for (const meta of FONTS) {
       text: 'Ida',
       widthMM: 90,
       thicknessMM: 4,
+      slant,
       stick: { enabled: true, ...STICK, face, fullThickness, thicknessMM },
     });
     let lo = Infinity;

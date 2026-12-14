@@ -14,10 +14,14 @@ const FONTS = [
   ['alexbrush', 'AlexBrush-Regular.ttf'],
   ['allura', 'Allura-Regular.ttf'],
   ['cookie', 'Cookie-Regular.ttf'],
+  ['courgette', 'Courgette-Regular.ttf'],
+  ['kaushanscript', 'KaushanScript-Regular.ttf'],
   ['greatvibes', 'GreatVibes-Regular.ttf'],
   ['italianno', 'Italianno-Regular.ttf'],
   ['lobstertwo', 'LobsterTwo-Regular.ttf'],
+  ['lobstertwo', 'LobsterTwo-Italic.ttf', 'lobstertwo-italic'],
   ['marckscript', 'MarckScript-Regular.ttf'],
+  ['nothingyoucoulddo', 'NothingYouCouldDo.ttf'],
   ['pacifico', 'Pacifico-Regular.ttf'],
   ['parisienne', 'Parisienne-Regular.ttf'],
   ['pinyonscript', 'PinyonScript-Regular.ttf'],
@@ -57,10 +61,10 @@ for (const [pkgPath, target] of VENDOR) {
   console.log(`vendor/ ← ${pkgPath}`);
 }
 
-for (const [dir, file] of FONTS) {
+for (const [dir, file, licenseName] of FONTS) {
   const base = `https://raw.githubusercontent.com/google/fonts/${FONTS_COMMIT}/ofl/${dir}`;
   await download(`${base}/${file}`, path.join(root, 'fonts', file));
-  await download(`${base}/OFL.txt`, path.join(root, 'fonts', 'licenses', `${dir}-OFL.txt`));
+  await download(`${base}/OFL.txt`, path.join(root, 'fonts', 'licenses', `${licenseName || dir}-OFL.txt`));
   console.log(`fonts/ ← ${dir}/${file}`);
 }
 

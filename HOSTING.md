@@ -34,7 +34,7 @@ Gebrauch. Sobald über die Seite Geld verdient wird, braucht Vercel den Pro-Plan
 - **Keine Daten:** Die Seite speichert nichts und sendet nichts. Der STL wird
   im Browser berechnet. Keine Cookies, kein Login, keine Analyse, keine
   Schriftarten von Google. Darum ist kein Cookie-Banner nötig.
-- **Schriften:** Alle zwölf Schriften sind unter der SIL Open Font License 1.1
+- **Schriften:** Alle sechzehn Schriften sind unter der SIL Open Font License 1.1
   frei, auch für gewerbliche Nutzung. Copyright und Lizenztexte liegen unter
   `fonts/licenses/` und werden mit hochgeladen.
 - **Bibliotheken:** three.js und opentype.js (MIT), earcut (ISC). Lizenztexte

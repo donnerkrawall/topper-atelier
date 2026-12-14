@@ -482,8 +482,10 @@ async function rebuild() {
   }
   if (token !== rebuildToken) return;
 
+  const fontMeta = fontOptions().find((f) => f.id === state.fontId);
   const model = buildTopper({
     font,
+    slant: fontMeta?.slant || 0,
     text: state.text,
     widthMM: state.width,
     thicknessMM: state.thickness,
