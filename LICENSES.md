@@ -5,7 +5,7 @@ liegen im Projekt und werden mit der Seite ausgeliefert.
 
 ## Schriften (SIL Open Font License 1.1)
 
-Alle zwölf Schriften stehen unter der SIL Open Font License 1.1. Diese erlaubt
+Alle vierzehn Schriften stehen unter der SIL Open Font License 1.1. Diese erlaubt
 die Nutzung, auch gewerblich, und das Einbetten in Druckdateien. Die Schriften
 dürfen weitergegeben werden, solange Copyright-Hinweis und Lizenz mitkommen.
 Die Schriften wurden nicht verändert oder umbenannt.
@@ -17,8 +17,10 @@ Die Schriften wurden nicht verändert oder umbenannt.
 | `Cookie-Regular.ttf` | Cookie | `fonts/licenses/cookie-OFL.txt` |
 | `GreatVibes-Regular.ttf` | Great Vibes | `fonts/licenses/greatvibes-OFL.txt` |
 | `Italianno-Regular.ttf` | Italianno | `fonts/licenses/italianno-OFL.txt` |
+| `KaushanScript-Regular.ttf` | Kaushan Script | `fonts/licenses/kaushanscript-OFL.txt` |
 | `LobsterTwo-Regular.ttf` | Lobster Two | `fonts/licenses/lobstertwo-OFL.txt` |
 | `MarckScript-Regular.ttf` | Marck Script | `fonts/licenses/marckscript-OFL.txt` |
+| `NothingYouCouldDo.ttf` | Nothing You Could Do | `fonts/licenses/nothingyoucoulddo-OFL.txt` |
 | `Pacifico-Regular.ttf` | Pacifico | `fonts/licenses/pacifico-OFL.txt` |
 | `Parisienne-Regular.ttf` | Parisienne | `fonts/licenses/parisienne-OFL.txt` |
 | `PinyonScript-Regular.ttf` | Pinyon Script | `fonts/licenses/pinyonscript-OFL.txt` |

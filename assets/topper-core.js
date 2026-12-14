@@ -26,6 +26,8 @@ export const FONTS = [
   { id: 'pinyonscript', name: 'Pinyon Script', file: 'fonts/PinyonScript-Regular.ttf', note: 'Feine Kalligrafie' },
   { id: 'lobstertwo', name: 'Lobster Two', file: 'fonts/LobsterTwo-Regular.ttf', note: 'Plakativ, Rundungen' },
   { id: 'pacifico', name: 'Pacifico', file: 'fonts/Pacifico-Regular.ttf', note: 'Plakativ, Rundungen' },
+  { id: 'kaushanscript', name: 'Kaushan Script', file: 'fonts/KaushanScript-Regular.ttf', note: 'Wie Pacifico, nur dünner' },
+  { id: 'nothingyoucoulddo', name: 'Nothing You Could Do', file: 'fonts/NothingYouCouldDo.ttf', note: 'Feine Handschrift, dünn' },
 ];
 
 export function parseFont(arrayBuffer) {
