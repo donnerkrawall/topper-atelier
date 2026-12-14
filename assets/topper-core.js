@@ -586,27 +586,37 @@ function findStemAnchor(rings, box, stemW, targetX = 0) {
 }
 
 /**
- * Umriss des Stegs: unten runde Spitze, oben spitz in den Buchstaben laufend.
+ * Umriss des Stegs: unten rund oder spitz, oben spitz in den Buchstaben laufend.
  * Die Länge zählt ab der Unterkante der Schrift, damit die Gesamthöhe planbar ist.
+ * `tip` = 'round' (Standard, rundes Ende) oder 'point' (spitze Spitze unten).
  */
-function stemOutline(anchor, stemW, stemLen, box) {
+function stemOutline(anchor, stemW, stemLen, box, tip = 'round') {
+  const x = anchor.x;
+  const pointed = tip === 'point';
   const r = stemW / 2;
-  const tipY = box.yMin - stemLen + r;
+  // Beim runden Ende liegt der tiefste Punkt r unter dem Kreismittelpunkt.
+  const tipY = pointed ? box.yMin - stemLen : box.yMin - stemLen + r;
   const top = Math.max(anchor.y, tipY + 4);
   const neck = Math.max(0.8, Math.min(anchor.width * 0.8, stemW));
   // Schulter: weitet den Hals über 3…16 mm auf die volle Stegbreite.
   const taper = Math.min(16, Math.max(3, (stemW - neck) * 2.4));
   const shoulderY = Math.max(top - taper, tipY + 1.5);
-  const x = anchor.x;
 
   const pts = [
     [x + neck / 2, top],
     [x + stemW / 2, shoulderY],
   ];
-  const steps = 12;
-  for (let i = 0; i <= steps; i++) {
-    const a = (Math.PI * i) / steps;
-    pts.push([x + r * Math.cos(a), tipY - r * Math.sin(a)]);
+
+  if (pointed) {
+    // Kegel: die untersten Millimeter laufen von der Stegbreite auf einen Punkt.
+    const cone = Math.min(Math.max(stemW * 0.9, 2.5), Math.max(1.5, (shoulderY - tipY) * 0.85));
+    pts.push([x + stemW / 2, tipY + cone], [x, tipY], [x - stemW / 2, tipY + cone]);
+  } else {
+    const steps = 12;
+    for (let i = 0; i <= steps; i++) {
+      const a = (Math.PI * i) / steps;
+      pts.push([x + r * Math.cos(a), tipY - r * Math.sin(a)]);
+    }
   }
   pts.push([x - stemW / 2, shoulderY], [x - neck / 2, top]);
   return pts;
@@ -624,7 +634,7 @@ function stemOutline(anchor, stemW, stemLen, box) {
  * @param {number} o.thicknessMM   Dicke/Extrusion in mm
  * @param {number} o.tracking      Laufweite in em
  * @param {number} o.connect       erzwungene Überlappung (Anteil der Schriftgröße)
- * @param {object} o.stick         { enabled, lengthMM, widthMM, offsetMM, face, fullThickness, thicknessMM }
+ * @param {object} o.stick         { enabled, lengthMM, widthMM, offsetMM, face, tip, fullThickness, thicknessMM }
  * @param {Array}  o.nudges        je Zeichen { dx, dy } in mm (Feinjustage)
  */
 export function buildTopper(o) {
@@ -704,7 +714,7 @@ export function buildTopper(o) {
     const stemLen = Math.max(5, Math.min(300, Number(o.stick.lengthMM) || 90));
     const rings = shapes.flatMap((s) => [s.outer, ...s.holes]);
     const anchor = findStemAnchor(rings, meshBox, stemW, Number(o.stick.offsetMM) || 0);
-    const ring = stemOutline(anchor, stemW, stemLen, meshBox);
+    const ring = stemOutline(anchor, stemW, stemLen, meshBox, o.stick.tip === 'point' ? 'point' : 'round');
     const stemShapes = shapesFromContours([ring]);
     if (stemShapes.length) {
       // Dicke des Stegs: eigener Wert (thicknessMM), sonst volle Plattendicke

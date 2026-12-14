@@ -34,6 +34,7 @@ const state = {
   stickWidth: 6,
   stickOffset: 0,
   stickFace: 'front',
+  stickTip: 'round',
   stickFull: false,
   stemThickness: null,
   advancedOpen: false,
@@ -62,6 +63,7 @@ const els = {
   stickOffsetValue: document.getElementById('stickOffsetValue'),
   stickFaceInputs: Array.from(document.querySelectorAll('input[name="stickFace"]')),
   stickFull: document.getElementById('stickFull'),
+  stickTipInputs: Array.from(document.querySelectorAll('input[name="stickTip"]')),
   stickFaceField: document.getElementById('stickFaceField'),
   advanced: document.getElementById('advanced'),
   advancedInner: document.getElementById('advancedInner'),
@@ -400,6 +402,7 @@ function syncSizeUI() {
   // In voller Plattendicke ist der Steg beidseitig bündig – die Seitenwahl fällt weg.
   els.stickFaceField.hidden = state.stickFull;
   for (const input of els.stickFaceInputs) input.checked = input.value === state.stickFace;
+  for (const input of els.stickTipInputs) input.checked = input.value === state.stickTip;
 }
 
 function syncStickOffsetLabel() {
@@ -455,6 +458,7 @@ async function rebuild() {
       widthMM: state.stickWidth,
       offsetMM: state.stickOffset,
       face: state.stickFace,
+      tip: state.stickTip,
       fullThickness: state.stickFull,
       thicknessMM: state.stickFull ? undefined : stemThicknessValue(),
     },
@@ -601,6 +605,14 @@ for (const input of els.stickFaceInputs) {
   input.addEventListener('change', () => {
     if (!input.checked) return;
     state.stickFace = input.value;
+    debouncedRebuild();
+  });
+}
+
+for (const input of els.stickTipInputs) {
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    state.stickTip = input.value;
     debouncedRebuild();
   });
 }
