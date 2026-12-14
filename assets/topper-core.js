@@ -465,7 +465,7 @@ export function layoutLine(font, text, opts = {}) {
       }
     }
     const box = bboxOf(contours);
-    items.push({ glyph, x: pen, contours, box, blank: contours.length === 0, advance: glyph.advanceWidth * scale });
+    items.push({ glyph, ch: Array.from(text)[i], x: pen, contours, box, blank: contours.length === 0, advance: glyph.advanceWidth * scale });
     pen += (glyph.advanceWidth || 0) * scale;
   }
 
@@ -588,6 +588,115 @@ function findStemAnchor(rings, box, stemW, targetX = 0) {
 }
 
 /**
+ * Herz-Umriss für einen i-Punkt. `width` = Breite, unten läuft es in einen
+ * schmalen Hals aus, der bis `tailY` (in den Buchstaben hinein) reicht.
+ * Die Form kommt aus der bekannten Herz-Kurve, damit sie ohne Ecken rund wird.
+ */
+function heartRing(cx, cy, width, tailX, tailY) {
+  const h = width * 0.74;
+  const pts = [];
+  const steps = 72;
+  for (let i = 0; i < steps; i++) {
+    const t = (Math.PI * 2 * i) / steps;
+    const s = Math.sin(t);
+    const x = 16 * s * s * s;
+    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    pts.push([cx + (x / 32) * width, cy + ((y + 6) / 22) * h]);
+  }
+
+  // Unteres Drittel abschneiden und als schmalen Hals weiterführen. So
+  // überlappt das Herz den Buchstaben mit Fläche und wird ein Körper.
+  const cutY = cy - h / 2 + h * 0.22;
+  const neckTop = Math.max(0.75, Math.min(width * 0.24, 1.8));
+  const neckBase = Math.max(0.7, neckTop * 0.8);
+  if (tailY < cutY - 0.6) {
+    // Oberen Bogen von der rechten Schnittkante über die Spitze zur linken
+    // Sammeln: nur so bleibt der Umriss geschlossen und überschneidet sich nicht.
+    let bottom = 0;
+    for (let i = 1; i < pts.length; i++) if (pts[i][1] < pts[bottom][1]) bottom = i;
+    const arc = [];
+    let i = (bottom + 1) % pts.length;
+    let guard = 0;
+    while (pts[i][1] < cutY && guard++ < pts.length) i = (i + 1) % pts.length;
+    const start = i;
+    do {
+      arc.push(pts[i]);
+      i = (i + 1) % pts.length;
+    } while (i !== start && pts[i][1] >= cutY);
+
+    // Hals kann leicht schräg stehen, wenn der Buchstabe kursiv ist. Die
+    // Reihenfolge richtet sich nach der Seite, an der der Bogen endet.
+    const s = arc[arc.length - 1][0] > cx ? 1 : -1;
+    arc.push(
+      [cx + (s * neckTop) / 2, cutY],
+      [tailX + (s * neckBase) / 2, tailY],
+      [tailX - (s * neckBase) / 2, tailY],
+      [cx - (s * neckTop) / 2, cutY]
+    );
+    return arc;
+  }
+  return pts;
+}
+
+/**
+ * Ersetzt den i-Punkt durch ein Herz, dessen Hals im Buchstaben steckt.
+ * Ringe in mm, bereits zentriert und verschoben.
+ */
+function heartsForDots(rings) {
+  if (rings.length < 2) return rings;
+  const areas = rings.map((r) => Math.abs(signedArea(r)));
+  let bodyIdx = 0;
+  for (let i = 1; i < rings.length; i++) if (areas[i] > areas[bodyIdx]) bodyIdx = i;
+  const bodyBox = bboxOf([rings[bodyIdx]]);
+  let dotIdx = -1;
+  let dotBox = null;
+  for (let i = 0; i < rings.length; i++) {
+    if (i === bodyIdx) continue;
+    const b = bboxOf([rings[i]]);
+    if (b.height > bodyBox.height * 0.5 || b.width > bodyBox.width * 0.9) continue;
+    if ((b.yMin + b.yMax) / 2 < bodyBox.yMax - bodyBox.height * 0.15) continue;
+    dotIdx = i;
+    dotBox = b;
+    break;
+  }
+  if (dotIdx < 0) return rings;
+
+  const cx = (dotBox.xMin + dotBox.xMax) / 2;
+  const cyDot = (dotBox.yMin + dotBox.yMax) / 2;
+  const dotW = Math.max(dotBox.width, 0.05);
+  const heartW = Math.max(2.8, dotW * 1.7);
+  const heartH = heartW * 0.74;
+  // Etwas tiefer als der alte Punkt: der Hals wird kurz, das Herz bleibt frei.
+  const cy = cyDot - Math.min(Math.max(cyDot - bodyBox.yMax, 0) * 0.4, 2.5);
+  // Ansatz am Buchstaben: oberste Stelle nahe der Herzmitte (auch bei Kursiv).
+  let tailX = cx;
+  let bodyTop = -Infinity;
+  for (const [x, y] of rings[bodyIdx]) {
+    if (Math.abs(x - cx) > Math.max(1.5, heartW * 0.6)) continue;
+    if (y > bodyTop) {
+      bodyTop = y;
+      tailX = x;
+    }
+  }
+  if (!Number.isFinite(bodyTop)) bodyTop = bodyBox.yMax;
+  // Der Hals endet gut zwei Millimeter im Buchstabenkörper.
+  const tailY = bodyTop - 2;
+
+  // Manche Schriften zeichnen den Punkt als Ring mit Loch. Das Loch muss
+  // mit weg, sonst säße es als Loch im neuen Herzen.
+  const drop = new Set([dotIdx]);
+  const dotArea = areas[dotIdx];
+  for (let i = 0; i < rings.length; i++) {
+    if (drop.has(i) || i === bodyIdx) continue;
+    if (areas[i] < dotArea && pointInRing(rings[i][0], rings[dotIdx])) drop.add(i);
+  }
+
+  const out = rings.filter((_, i) => !drop.has(i));
+  out.push(heartRing(cx, cy, heartW, tailX, tailY));
+  return out;
+}
+
+/**
  * Umriss des Stegs: unten rund oder spitz, oben spitz in den Buchstaben laufend.
  * Die Länge zählt ab der Unterkante der Schrift, damit die Gesamthöhe planbar ist.
  * `tip` = 'round' (Standard, rundes Ende) oder 'point' (spitze Spitze unten).
@@ -642,6 +751,7 @@ function stemOutline(anchor, stemW, stemLen, box, tip = 'round', tipTaper = 0) {
  * @param {object} o.stick         { enabled, lengthMM, widthMM, offsetMM, marks, face, tip, tipTaper, fullThickness, thicknessMM }
  *                                 marks = Zeichen-Indizes, die je einen Stiel bekommen (leer = ein Stiel)
  * @param {Array}  o.nudges        je Zeichen { dx, dy } in mm (Feinjustage)
+ * @param {boolean} o.heartDots    i- und j-Punkte als Herz an den Buchstaben hängen
  */
 export function buildTopper(o) {
   const font = o.font;
@@ -677,7 +787,10 @@ export function buildTopper(o) {
       const nudge = nudges[index] || {};
       const dx = Number(nudge.dx) || 0;
       const dy = Number(nudge.dy) || 0;
-      itemRings.push(item.contours.map((ring) => ring.map(([x, y]) => [(x - cx) * scale + dx, (y - cy) * scale + dy])));
+      let rings = item.contours.map((ring) => ring.map(([x, y]) => [(x - cx) * scale + dx, (y - cy) * scale + dy]));
+      // Nur i und j haben einen abgesetzten Punkt, der zum Herz werden kann.
+      if (o.heartDots && (item.ch === 'i' || item.ch === 'j')) rings = heartsForDots(rings);
+      itemRings.push(rings);
       itemLine.push(li);
       index += 1;
     }
