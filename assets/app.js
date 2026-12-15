@@ -7,22 +7,20 @@ import { FONTS, parseFont, buildTopper, trianglesToSTL } from './topper-core.js'
 /* ------------------------------------------------------------------ */
 
 const PRESETS = [
-  { name: 'Rosé', hex: '#f2bac8' },
-  { name: 'Altrosa', hex: '#c97f92' },
-  { name: 'Bordeaux', hex: '#7c2c3e' },
-  { name: 'Weiß', hex: '#fbf8f4' },
-  { name: 'Schwarz', hex: '#2b2427' },
-  { name: 'Gold', hex: '#c9a227', metal: 0.85, rough: 0.3 },
-  { name: 'Silber', hex: '#b9bfc6', metal: 0.85, rough: 0.24 },
-  { name: 'Mint', hex: '#a9d4c7' },
-  { name: 'Lavendel', hex: '#c6b6de' },
-  { name: 'Terrakotta', hex: '#c5795c' },
+  { name: 'Jet-Schwarz', hex: '#141414' },
+  { name: 'Jade-Weiß', hex: '#f0f5ef' },
+  { name: 'Sakura-Pink', hex: '#e8a4b8' },
+  { name: 'Kobalt-Blau', hex: '#2e7dd1' },
+  { name: 'Cyan', hex: '#30cbd8' },
+  { name: 'Eis-Blau', hex: '#a8dce8' },
 ];
+
+const DEFAULT_COLOR = PRESETS.find((p) => p.name === 'Sakura-Pink').hex;
 
 const state = {
   text: 'Emilia',
   fontId: 'sacramento',
-  color: PRESETS[0].hex,
+  color: DEFAULT_COLOR,
   metal: 0.04,
   rough: 0.45,
   width: 90,

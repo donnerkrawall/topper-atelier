@@ -11,7 +11,7 @@
   --line: #e8dad4;
   --accent: #8e2f46;
   --accent-dark: #732237;
-  --blush: #f2bac8;
+  --blush: #e8a4b8;
   --stage-1: #f8e9e6;
   --stage-2: #eed8d2;
   --stage-3: #ddc1bb;
@@ -220,7 +220,7 @@ input[type='number']:focus {
   height: 22px;
   border-radius: 50%;
   border: 1px solid rgba(42, 26, 32, 0.18);
-  background: conic-gradient(#e8b6c2, #c97f92, #8e2f46, #c9a227, #a9d4c7, #c6b6de, #e8b6c2);
+  background: conic-gradient(#e8a4b8, #2e7dd1, #30cbd8, #a8dce8, #f0f5ef, #141414, #e8a4b8);
 }
 
 .custom-color-text {
