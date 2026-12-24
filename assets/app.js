@@ -77,6 +77,7 @@ const els = {
   advancedInner: document.getElementById('advancedInner'),
   advancedToggle: document.getElementById('advancedToggle'),
   letterThickness: document.getElementById('letterThickness'),
+  letterThicknessRange: document.getElementById('letterThicknessRange'),
   letterThicknessLabel: document.getElementById('letterThicknessLabel'),
   stemThickness: document.getElementById('stemThickness'),
   stemThicknessField: document.getElementById('stemThicknessField'),
@@ -411,6 +412,7 @@ function stemThicknessValue() {
 /** Dicke-Felder unten: Schrift immer, Stiel nur bei getrennter Einstellung. */
 function syncThicknessUI() {
   els.letterThickness.value = String(state.thickness);
+  els.letterThicknessRange.value = String(state.thickness);
   els.stemThickness.value = String(stemThicknessValue());
   els.stickFull.checked = state.stickFull;
   els.stemThicknessField.hidden = !state.stick || state.stickFull;
@@ -582,6 +584,7 @@ function setLetterThickness(raw, source) {
   state.thickness = Math.max(0.6, Math.min(20, v));
   if (source !== els.thickness) els.thickness.value = String(state.thickness);
   if (source !== els.letterThickness) els.letterThickness.value = String(state.thickness);
+  if (source !== els.letterThicknessRange) els.letterThicknessRange.value = String(state.thickness);
   if (state.stemThickness == null) els.stemThickness.value = String(autoStemThickness());
   debouncedRebuild();
 }
@@ -589,6 +592,9 @@ function setLetterThickness(raw, source) {
 els.thickness.addEventListener('input', () => setLetterThickness(els.thickness.value, els.thickness));
 els.letterThickness.addEventListener('input', () =>
   setLetterThickness(els.letterThickness.value, els.letterThickness)
+);
+els.letterThicknessRange.addEventListener('input', () =>
+  setLetterThickness(els.letterThicknessRange.value, els.letterThicknessRange)
 );
 
 els.stemThickness.addEventListener('input', () => {
