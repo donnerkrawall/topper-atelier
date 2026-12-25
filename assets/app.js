@@ -25,6 +25,7 @@ const state = {
   rough: 0.45,
   width: 90,
   thickness: 4,
+  letterOffset: 0,
   connect: 40,
   nudges: [],
   stems: [],
@@ -77,8 +78,9 @@ const els = {
   advancedInner: document.getElementById('advancedInner'),
   advancedToggle: document.getElementById('advancedToggle'),
   letterThickness: document.getElementById('letterThickness'),
-  letterThicknessRange: document.getElementById('letterThicknessRange'),
   letterThicknessLabel: document.getElementById('letterThicknessLabel'),
+  letterOffset: document.getElementById('letterOffset'),
+  letterOffsetValue: document.getElementById('letterOffsetValue'),
   stemThickness: document.getElementById('stemThickness'),
   stemThicknessField: document.getElementById('stemThicknessField'),
   download: document.getElementById('download'),
@@ -412,7 +414,6 @@ function stemThicknessValue() {
 /** Dicke-Felder unten: Schrift immer, Stiel nur bei getrennter Einstellung. */
 function syncThicknessUI() {
   els.letterThickness.value = String(state.thickness);
-  els.letterThicknessRange.value = String(state.thickness);
   els.stemThickness.value = String(stemThicknessValue());
   els.stickFull.checked = state.stickFull;
   els.stemThicknessField.hidden = !state.stick || state.stickFull;
@@ -424,6 +425,8 @@ function syncSizeUI() {
   syncThicknessUI();
   els.connect.value = String(state.connect);
   els.connectValue.textContent = connectLabel(state.connect);
+  els.letterOffset.value = String(state.letterOffset);
+  els.letterOffsetValue.textContent = `${nf.format(state.letterOffset)} mm Zuschlag`;
   els.stick.checked = state.stick;
   els.heartDots.checked = state.heartDots;
   els.heartSize.value = String(state.heartScale);
@@ -489,6 +492,7 @@ async function rebuild() {
     text: state.text,
     widthMM: state.width,
     thicknessMM: state.thickness,
+    letterOffsetMM: state.letterOffset,
     tracking: 0,
     connect: (state.connect / 100) * 0.13,
     heartDots: state.heartDots,
@@ -584,7 +588,6 @@ function setLetterThickness(raw, source) {
   state.thickness = Math.max(0.6, Math.min(20, v));
   if (source !== els.thickness) els.thickness.value = String(state.thickness);
   if (source !== els.letterThickness) els.letterThickness.value = String(state.thickness);
-  if (source !== els.letterThicknessRange) els.letterThicknessRange.value = String(state.thickness);
   if (state.stemThickness == null) els.stemThickness.value = String(autoStemThickness());
   debouncedRebuild();
 }
@@ -593,9 +596,12 @@ els.thickness.addEventListener('input', () => setLetterThickness(els.thickness.v
 els.letterThickness.addEventListener('input', () =>
   setLetterThickness(els.letterThickness.value, els.letterThickness)
 );
-els.letterThicknessRange.addEventListener('input', () =>
-  setLetterThickness(els.letterThicknessRange.value, els.letterThicknessRange)
-);
+els.letterOffset.addEventListener('input', () => {
+  const v = Number(els.letterOffset.value);
+  state.letterOffset = Number.isFinite(v) ? Math.max(0, Math.min(2, v)) : 0;
+  els.letterOffsetValue.textContent = `${nf.format(state.letterOffset)} mm Zuschlag`;
+  debouncedRebuild();
+});
 
 els.stemThickness.addEventListener('input', () => {
   const v = Number(els.stemThickness.value);

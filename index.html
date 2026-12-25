@@ -244,15 +244,17 @@
                     </div>
                   </div>
                 </div>
-                <input
-                  id="letterThicknessRange"
-                  type="range"
-                  min="1.5"
-                  max="12"
-                  step="0.5"
-                  value="4"
-                  aria-label="Dicke Schrift"
-                />
+                <div class="thick-offset">
+                  <label class="label" for="letterOffset">
+                    Strichstärke
+                    <span class="label-value" id="letterOffsetValue">0 mm Zuschlag</span>
+                  </label>
+                  <input id="letterOffset" type="range" min="0" max="2" step="0.1" value="0" />
+                  <p class="help">
+                    Macht die Buchstaben selbst dicker: jede Seite kommt um diesen Betrag nach außen dazu.
+                    0 mm lässt alles wie es ist.
+                  </p>
+                </div>
               </div>
             </div>
           </div>

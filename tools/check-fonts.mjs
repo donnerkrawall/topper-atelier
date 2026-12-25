@@ -14,6 +14,7 @@ import {
   toArrayBuffer,
   layoutText,
   shapesFromContours,
+  offsetContours,
   extrudeShapes,
   buildTopper,
   trianglesToSTL,
@@ -270,7 +271,73 @@ console.log(
   )}mm, ${multi.triangles.length} Dreiecke, ${multi.shapes} Formen`
 );
 
-const failures = hardFailures + idaFailures;
+/* ---------- Buchstaben dicker (Strichstärke) ---------- */
+let offsetFailures = 0;
+const sac = loadFont('fonts/Sacramento-Regular.ttf');
+const OFFSET_BASE = { font: sac, text: 'Emilia', widthMM: 90, thicknessMM: 4, connect: (40 / 100) * 0.13, tracking: 0 };
+
+/** Fläche der vorderen Deckflächen (z = Dicke) – wächst mit dickeren Strichen. */
+function frontArea(triangles) {
+  let area = 0;
+  for (const t of triangles) {
+    if (Math.abs(t[0][2] - t[1][2]) > 1e-9 || Math.abs(t[1][2] - t[2][2]) > 1e-9) continue;
+    const a = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]);
+    if (a > 0) area += a / 2;
+  }
+  return area;
+}
+
+/** Ringe eines einzelnen Zeichens in mm (Breite 90 mm) für den Loch-Test. */
+function charRings(font, ch) {
+  const layout = layoutText(font, ch, { fontSize: 1000, connect: 0, tracking: 0 });
+  const box = layout.box;
+  const s = 90 / Math.max(box.width, 1e-6);
+  const cx = (box.xMin + box.xMax) / 2;
+  const cy = (box.yMin + box.yMax) / 2;
+  return layout.contours.map((r) => r.map(([x, y]) => [(x - cx) * s, (y - cy) * s]));
+}
+const holeCount = (rings) => shapesFromContours(rings).reduce((n, sh) => n + sh.holes.length, 0);
+
+const base = buildTopper(OFFSET_BASE);
+const zero = buildTopper({ ...OFFSET_BASE, letterOffsetMM: 0 });
+const zeroSame = Buffer.compare(Buffer.from(trianglesToSTL(base.triangles)), Buffer.from(trianglesToSTL(zero.triangles))) === 0;
+if (!zeroSame) offsetFailures++;
+console.log(
+  `${zeroSame ? '✓' : '✗'} Zuschlag 0: identisch mit Standard (${base.triangles.length} Dreiecke, ${base.size.width.toFixed(1)}×${base.size.height.toFixed(1)}×${base.size.depth.toFixed(1)} mm, ${frontArea(base.triangles).toFixed(0)} mm²)`
+);
+
+let prevArea = frontArea(base.triangles);
+for (const d of [0.4, 0.8]) {
+  const m = buildTopper({ ...OFFSET_BASE, letterOffsetMM: d });
+  const stuck = buildTopper({
+    ...OFFSET_BASE,
+    letterOffsetMM: d,
+    stick: { enabled: true, ...STICK },
+  });
+  const area = frontArea(m.triangles);
+  const holesOk = ['A', 'o', 'e'].every((ch) => {
+    const rings = charRings(sac, ch);
+    const h0 = holeCount(rings);
+    return h0 >= 1 && holeCount(offsetContours(rings, d)) === h0;
+  });
+  const ok =
+    m.triangles.every((tri) => tri.every((pt) => pt.every(Number.isFinite))) &&
+    near(m.size.width, base.size.width, 0.01) &&
+    near(m.size.depth, base.size.depth, 1e-6) &&
+    m.size.height > base.size.height + 0.05 &&
+    area > prevArea + 5 &&
+    stuck.size.height > m.size.height + STICK.lengthMM - 0.01 &&
+    stuck.size.height < m.size.height + STICK.lengthMM + 0.01 &&
+    near(stuck.size.width, m.size.width, 0.01) &&
+    holesOk;
+  if (!ok) offsetFailures++;
+  console.log(
+    `${ok ? '✓' : '✗'} Zuschlag +${d} mm: ${m.size.width.toFixed(2)}×${m.size.height.toFixed(2)}×${m.size.depth.toFixed(2)} mm, ${m.triangles.length} Dreiecke, Fläche ${area.toFixed(0)} mm², Löcher A/o/e ${holesOk ? '✓' : '✗'}, Stiel +${STICK.lengthMM} mm ${near(stuck.size.height - m.size.height, STICK.lengthMM, 0.01) ? '✓' : '✗'}`
+  );
+  prevArea = area;
+}
+
+const failures = hardFailures + idaFailures + offsetFailures;
 console.log(
   failures === 0
     ? `\nGEOMETRIE OK (T-Stöße gesamt: ${totalCracks} – nulllbreite Risse, Slicer schließen sie)`

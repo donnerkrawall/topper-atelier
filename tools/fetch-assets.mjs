@@ -36,6 +36,7 @@ const VENDOR = [
   ['three/examples/jsm/controls/OrbitControls.js', 'vendor/OrbitControls.js'],
   ['opentype.js/dist/opentype.mjs', 'vendor/opentype.mjs'],
   ['earcut/src/earcut.js', 'vendor/earcut.js'],
+  ['clipper-lib/clipper.js', 'vendor/clipper.js'],
   ['three/LICENSE', 'vendor/licenses/three-LICENSE.txt'],
   ['opentype.js/LICENSE', 'vendor/licenses/opentype-LICENSE.txt'],
   ['earcut/LICENSE', 'vendor/licenses/earcut-LICENSE.txt'],
@@ -52,20 +53,45 @@ async function download(url, file) {
   write(file, Buffer.from(await res.arrayBuffer()));
 }
 
-for (const [pkgPath, target] of VENDOR) {
-  const src = path.join(root, 'node_modules', pkgPath);
-  if (!fs.existsSync(src)) {
-    throw new Error(`Fehlt: node_modules/${pkgPath}. Zuerst "npm ci" ausführen.`);
+/**
+ * clipper-lib ist ein klassisches Skript (CommonJS oder globales Objekt).
+ * Für die Seite wird daraus ein ES-Modul: die Umgebungserkennung fällt weg,
+ * ClipperLib wird am Ende exportiert. Der Rest bleibt unverändert.
+ */
+export function clipperESM(src) {
+  const start = '(function ()\n{\n\t"use strict";\n\tvar ClipperLib = {};';
+  const env =
+    "\tvar isNode = false;\n\tif (typeof module !== 'undefined' && module.exports)\n\t{\n\t\tmodule.exports = ClipperLib;\n\t\tisNode = true;\n\t}\n\telse\n\t{\n\t\tif (typeof define === 'function' && define.amd) {\n\t\t\tdefine(ClipperLib);\n\t\t}\n\t\tif (typeof (document) !== \"undefined\") window.ClipperLib = ClipperLib;\n\t\telse self['ClipperLib'] = ClipperLib;\n\t}\n";
+  if (!src.includes(start) || !src.includes(env)) throw new Error('clipper-lib: Aufbau unerwartet');
+  let out = src.replace(
+    start,
+    'const ClipperLib = (function ()\n{\n\t"use strict";\n\tvar ClipperLib = {};'
+  );
+  out = out.replace(env, '\tvar isNode = true; // ES-Modul: kein CommonJS/AMD und kein globales Objekt\n');
+  const end = out.lastIndexOf('})();');
+  if (end < 0) throw new Error('clipper-lib: Ende unerwartet');
+  return out.slice(0, end) + '\treturn ClipperLib;\n})();\n\nexport default ClipperLib;\n';
+}
+
+const isMain = Boolean(process.argv[1]) && path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
+
+if (isMain) {
+  for (const [pkgPath, target] of VENDOR) {
+    const src = path.join(root, 'node_modules', pkgPath);
+    if (!fs.existsSync(src)) {
+      throw new Error(`Fehlt: node_modules/${pkgPath}. Zuerst "npm ci" ausführen.`);
+    }
+    const data = fs.readFileSync(src);
+    write(path.join(root, target), pkgPath === 'clipper-lib/clipper.js' ? Buffer.from(clipperESM(data.toString('utf8'))) : data);
+    console.log(`vendor/ ← ${pkgPath}`);
   }
-  write(path.join(root, target), fs.readFileSync(src));
-  console.log(`vendor/ ← ${pkgPath}`);
-}
 
-for (const [dir, file, licenseName] of FONTS) {
-  const base = `https://raw.githubusercontent.com/google/fonts/${FONTS_COMMIT}/ofl/${dir}`;
-  await download(`${base}/${file}`, path.join(root, 'fonts', file));
-  await download(`${base}/OFL.txt`, path.join(root, 'fonts', 'licenses', `${licenseName || dir}-OFL.txt`));
-  console.log(`fonts/ ← ${dir}/${file}`);
-}
+  for (const [dir, file, licenseName] of FONTS) {
+    const base = `https://raw.githubusercontent.com/google/fonts/${FONTS_COMMIT}/ofl/${dir}`;
+    await download(`${base}/${file}`, path.join(root, 'fonts', file));
+    await download(`${base}/OFL.txt`, path.join(root, 'fonts', 'licenses', `${licenseName || dir}-OFL.txt`));
+    console.log(`fonts/ ← ${dir}/${file}`);
+  }
 
-console.log('Schriften und Bibliotheken sind bereit.');
+  console.log('Schriften und Bibliotheken sind bereit.');
+}

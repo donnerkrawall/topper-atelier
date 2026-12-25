@@ -8,6 +8,7 @@
 
 import { parse as parseFontBuffer } from '../vendor/opentype.mjs';
 import earcut from '../vendor/earcut.js';
+import ClipperLib from '../vendor/clipper.js';
 
 /* ------------------------------------------------------------------ */
 /* Schriften                                                           */
@@ -239,6 +240,44 @@ export function translateContours(contours, dx, dy) {
       p[1] += dy;
     }
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Konturen aufdicken (Offset)                                         */
+/* ------------------------------------------------------------------ */
+
+// Clipper rechnet mit ganzen Zahlen: 1 Einheit = 0,001 mm.
+const OFFSET_UNITS = 1000;
+
+/**
+ * Verdickt die Umrisse eines Zeichens um `delta` mm pro Seite: Außenringe
+ * wachsen nach außen, Löcher werden kleiner. Überlappende Teile (z. B. Herz
+ * und Buchstabe) verschmelzen dabei zu einer Form. Rückgabe sind alle Ringe
+ * des Ergebnisses; die Verschachtelung bestimmt danach shapesFromContours.
+ */
+export function offsetContours(rings, delta) {
+  const shapes = shapesFromContours(rings);
+  if (!shapes.length) return rings;
+  const offset = new ClipperLib.ClipperOffset(2, 5); // Rundungen: 0,005 mm Genauigkeit
+  const toPath = (ring) =>
+    ring.map(([x, y]) => ({ X: Math.round(x * OFFSET_UNITS), Y: Math.round(y * OFFSET_UNITS) }));
+  for (const shape of shapes) {
+    offset.AddPath(toPath(shape.outer), ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
+    for (const hole of shape.holes) {
+      offset.AddPath(toPath(hole), ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
+    }
+  }
+  const tree = new ClipperLib.PolyTree();
+  offset.Execute(tree, Math.round(delta * OFFSET_UNITS));
+  const out = [];
+  const collect = (node) => {
+    for (const child of node.Childs()) {
+      out.push(child.Contour().map((p) => [p.X / OFFSET_UNITS, p.Y / OFFSET_UNITS]));
+      collect(child);
+    }
+  };
+  collect(tree);
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
@@ -786,6 +825,7 @@ function stemOutline(anchor, stemW, stemLen, box, tip = 'round', tipTaper = 0) {
  * @param {Array}  o.nudges        je Zeichen { dx, dy } in mm (Feinjustage)
  * @param {boolean} o.heartDots    i- und j-Punkte als Herz an den Buchstaben hängen
  * @param {number}  o.heartScale   Herzgröße als Faktor (1 = automatisch)
+ * @param {number}  o.letterOffsetMM Zuschlag in mm je Seite, um den die Buchstaben dicker werden (0 = unverändert)
  */
 export function buildTopper(o) {
   const font = o.font;
@@ -840,6 +880,23 @@ export function buildTopper(o) {
       const others = [];
       for (let j = 0; j < itemRings.length; j++) if (j !== i) others.push(...itemRings[j]);
       itemRings[i] = heartsForDots(itemRings[i], others, heartScale);
+    }
+  }
+
+  // Buchstaben dicker: jeden Umriss um den Zuschlag nach außen aufdicken
+  // (Löcher werden dabei kleiner). Bei 0 bleibt die Geometrie unverändert.
+  // Die Breite bleibt wie eingestellt: das verdickte Ergebnis wird auf die
+  // Breite ohne Zuschlag gebracht, damit der Topper nicht breiter wird.
+  const letterOffset = Math.max(0, Math.min(2, Number(o.letterOffsetMM) || 0));
+  if (letterOffset > 0) {
+    const before = bboxOf(itemRings.flat());
+    const thick = itemRings.map((rings) => (rings.length ? offsetContours(rings, letterOffset) : rings));
+    const after = bboxOf(thick.flat());
+    const k = after.width > 1e-6 ? before.width / after.width : 1;
+    const bx = (before.xMin + before.xMax) / 2;
+    const by = (before.yMin + before.yMax) / 2;
+    for (let i = 0; i < thick.length; i++) {
+      itemRings[i] = thick[i].map((ring) => ring.map(([x, y]) => [bx + (x - bx) * k, by + (y - by) * k]));
     }
   }
 

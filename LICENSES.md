@@ -39,6 +39,7 @@ beim Setzen schräg gestellt.
 | three.js (auch OrbitControls) | MIT | `vendor/licenses/three-LICENSE.txt` |
 | opentype.js | MIT | `vendor/licenses/opentype-LICENSE.txt` |
 | earcut | ISC | `vendor/licenses/earcut-LICENSE.txt` |
+| clipper-lib (Polygon-Offset) | Boost Software License 1.0 | `vendor/licenses/clipper-LICENSE.txt` |
 
-MIT und ISC erlauben die Nutzung, auch gewerblich. Die Copyright-Hinweise
-müssen erhalten bleiben.
+MIT, ISC und die Boost Software License erlauben die Nutzung, auch gewerblich.
+Die Copyright-Hinweise müssen erhalten bleiben.
